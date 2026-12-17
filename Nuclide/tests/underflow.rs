@@ -97,15 +97,16 @@ fn positron_modes() {
 
 #[test]
 fn q_value_uses_the_daughter() {
-    // Q = parent - daughter - emitted particles, in MeV
+    // Q = parent - daughter - emitted particles, in MeV, using masses without atomic electrons
     const DALTON: f64 = 931.49410242;
     const ELECTRON: f64 = 5.48579909070E-4;
     const PROTON: f64 = 1.007276466621;
     const ALPHA: f64 = 4.001506179127;
     use ::Nuclide::ChemElement;
 
+    let nuclear = |name: &str| nuclide(name).am() - nuclide(name).atomic_num() as f64 * ELECTRON;
     let q = |parent: &str, daughter: &str, emitted: f64| {
-        (nuclide(parent).am() - nuclide(daughter).am() - emitted) * DALTON
+        (nuclear(parent) - nuclear(daughter) - emitted) * DALTON
     };
     let close = |x: f64, y: f64| assert!((x - y).abs() < 1E-3, "{x} != {y}");
 

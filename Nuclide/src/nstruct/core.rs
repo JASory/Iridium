@@ -1,7 +1,7 @@
 use crate::nuclidedata::{index::{SYMBOL,SYMBOL_INDEX},lang::*, spinparity::SPIN_PARITY};
 use crate::mmodel::mass_model;
 use crate::constant::*;
-use crate::traits::{ChemElement};
+use crate::traits::{ChemElement,Isotope};
 
 
 
@@ -90,6 +90,7 @@ impl Nuclide {
     }
     
     /// Returns the approximate mass and binding energy of a nuclide, theorectical or real, using the DZ-10 mass model.
+    /// The model is not suited to light nuclides, below roughly 8 protons or 8 neutrons
     pub fn create(z: usize, n: usize) -> (f64, f64) {
         let b_e = mass_model(z + n, z);
         (
@@ -131,18 +132,41 @@ impl Nuclide {
         (z, a - z)
     }
 
-    /// Approximate neutron separation energy
+    /// Energy in MeV needed to separate into the daughter with z protons and n neutrons, and a free nucleon
+    fn separation(&self, z: usize, n: usize) -> f64 {
+        if z == 0 {
+            // Free neutrons are not bound
+            return self.binding_energy();
+        }
+        match Nuclide::from_nucleons(z, n) {
+            Some(daughter) => self.binding_energy() - daughter.binding_energy(),
+            None => {
+                let (p, a) = self.isotope();
+                mass_model(a, p) - mass_model(z + n, z)
+            }
+        }
+    }
+
+    /// Neutron separation energy in MeV. Approximated by the mass model if the daughter is not a known nuclide
     /// # NAN
     /// Returns NAN if the nuclide has no neutrons
     pub fn neutron_separation(&self) -> f64 {
         let (z, n) = self.proton_neutron();
-        mass_model(z + n, z) - mass_model(z + n - 1, z)
+        if n == 0 {
+            return f64::NAN;
+        }
+        self.separation(z, n - 1)
     }
     
-    /// Approximate proton separation energy
+    /// Proton separation energy in MeV. Approximated by the mass model if the daughter is not a known nuclide
+    /// # NAN
+    /// Returns NAN for H-1, which is a single proton
     pub fn proton_separation(&self) -> f64 {
         let (z, n) = self.proton_neutron();
-        mass_model(z + n, z) - mass_model(z + n - 1, z - 1)
+        if (z, n) == (1, 0) {
+            return f64::NAN;
+        }
+        self.separation(z - 1, n)
     }
     
     /// returns a vector of all isotopes of the element

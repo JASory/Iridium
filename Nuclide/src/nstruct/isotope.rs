@@ -2,7 +2,6 @@ use crate::traits::{ChemElement,Isotope};
 use crate::nstruct::core::Nuclide;
 
 use crate::constant::*;
-use crate::mmodel::mass_model;
 use crate::decay::DecayMode;
 use crate::nuclidedata::half_life::HALF_LIFE;
 use crate::nuclidedata::decay_chain::DECAY_CHAIN;
@@ -30,11 +29,7 @@ impl Isotope for Nuclide {
     }
     
     fn binding_energy(&self) -> f64 {
-        let (z, a) = (
-            self.proton_neutron().0,
-            self.proton_neutron().0 + self.proton_neutron().1,
-        );
-        mass_model(a, z)
+        self.mass_deficit() * DALTON_MeV
     }
     
    

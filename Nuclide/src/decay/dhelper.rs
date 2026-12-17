@@ -142,8 +142,25 @@
     (y, x)
 }
 
+/// Atomic mass, including electrons, from the mass model
 pub (crate) fn theoretical_mass(p: usize, n: usize) -> f64{
-      ((p as f64)*PROTONMASS + (n as f64)*NEUTRONMASS)-(mass_model(p+n,p)*MeV_DALTON)
+      ((p as f64)*(PROTONMASS+ELECTRONMASS) + (n as f64)*NEUTRONMASS)-(mass_model(p+n,p)*MeV_DALTON)
+   }
+
+/// Mass without electrons
+pub (crate) fn nuclear_mass(x: &Nuclide) -> f64{
+      x.am() - (x.atomic_num() as f64)*ELECTRONMASS
+   }
+
+/// Energy in MeV released by a decay to the daughter with p protons and n neutrons.
+/// The emitted mass must not include atomic electrons, as nuclear masses are compared.
+/// If the daughter is not a known nuclide its mass is approximated by the mass model
+pub (crate) fn decay_energy(x: &Nuclide, p: usize, n: usize, emitted: f64) -> f64{
+      let daughter = match Nuclide::from_nucleons(p,n){
+        Some(dghtr) => nuclear_mass(&dghtr),
+        None => theoretical_mass(p,n) - (p as f64)*ELECTRONMASS,
+      };
+      (nuclear_mass(x)-(daughter+emitted))*DALTON_MeV
    }
    
 pub (crate) fn elementary_mass(p: usize, n: usize, e: usize, neu: usize) -> f64{
