@@ -4,7 +4,7 @@
     Translated from Duflo-Zuker's 10-parameter Fortran 90 code
     
     In: total nucleons, number of protons
-    Out: Binding energy in MeV
+    Out: Binding energy in MeV, NAN if there are more protons than nucleons
 */
 
 pub(crate) fn mass_model(a: usize, z: usize) -> f64 {
@@ -24,7 +24,10 @@ pub(crate) fn mass_model(a: usize, z: usize) -> f64 {
   let mut op : [f64;2] = [0f64,0f64]; 
   let mut onp :  [[[f64;9];2];2] = [[[0f64;9];2];2];
   
-  let n = a-z;
+  let n = match a.checked_sub(z){
+    Some(n) => n,
+    None => return f64::NAN,
+  };
   let nuclei : [usize;2] = [n,z]; 
   
   
@@ -33,7 +36,7 @@ pub(crate) fn mass_model(a: usize, z: usize) -> f64 {
   let r = (a as f64).cbrt();
   let rc = r * (1.0-0.25*(t as f64/a as f64).powi(2));
   let ra = rc.powi(2)/r;
-  let z2 = (z*(z-1)) as f64;
+  let z2 = (z*z.saturating_sub(1)) as f64;
   let initial_term = (-z2 + 0.76 * z2.powf(2.0/3.0))/rc;
   for deformed in 0..2{
   
@@ -188,3 +191,29 @@ pub(crate) fn mass_model(a: usize, z: usize) -> f64 {
     }  
     y[1]
   }
+
+
+#[cfg(test)]
+mod tests {
+    use super::mass_model;
+
+    #[test]
+    fn more_protons_than_nucleons_is_nan() {
+        assert!(mass_model(0, 1).is_nan());
+        assert!(mass_model(2, 3).is_nan());
+    }
+
+    #[test]
+    fn zero_protons_does_not_underflow() {
+        for a in 1..10 {
+            assert!(mass_model(a, 0).is_finite());
+        }
+    }
+
+    #[test]
+    fn zero_neutrons_is_finite() {
+        for z in 1..10 {
+            assert!(mass_model(z, z).is_finite());
+        }
+    }
+}

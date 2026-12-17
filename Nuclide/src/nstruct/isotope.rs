@@ -218,7 +218,7 @@ impl Isotope for Nuclide {
     Returns the name and isotope number of the nuclide
 
        ```
-       use ::Nuclide::{Nuclide, Isotope,::decay::TotalDecay};
+       use ::Nuclide::{Nuclide, Isotope, decay::TotalDecay};
        let mut uranium = "U-238".parse::<Nuclide>().unwrap();
 
       // total particle energy of the nuclide and vector of decay particles

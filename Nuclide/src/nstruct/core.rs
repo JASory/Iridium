@@ -54,7 +54,7 @@ impl Nuclide {
         let z_offset = SYMBOL.iter().position(|&element_str| element_str == symbol)?;
         let (start, a_min, a_max) = SYMBOL_INDEX[z_offset];
         (a_min..=a_max).contains(&nucleons)
-            .then_some(Nuclide {idx: start + nucleons - a_min})
+            .then(|| Nuclide {idx: start + nucleons - a_min}) // lazy, overflows if out of range
     }
     
     /// In : proton, neutron
@@ -73,9 +73,10 @@ impl Nuclide {
         }
 
         let (start, a_min, a_max) = *SYMBOL_INDEX.get(protons - 1)?;
-        let a = protons + neutrons;
+        // Decay modes pass wrapped (negative) neutron counts, which overflow here
+        let a = protons.checked_add(neutrons)?;
         (a_min..=a_max).contains(&a)
-            .then_some(Nuclide {idx: start + a - a_min})
+            .then(|| Nuclide {idx: start + a - a_min}) // lazy, overflows if out of range
     }
     
     /// Construct a nuclide from the unique index. Avoid direct use as no checks are performed to ensure that it is valid
@@ -131,6 +132,8 @@ impl Nuclide {
     }
 
     /// Approximate neutron separation energy
+    /// # NAN
+    /// Returns NAN if the nuclide has no neutrons
     pub fn neutron_separation(&self) -> f64 {
         let (z, n) = self.proton_neutron();
         mass_model(z + n, z) - mass_model(z + n - 1, z)

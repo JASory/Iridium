@@ -802,7 +802,7 @@ impl<const K: usize> InternalDecay for ElectronProton<K>{
    
    fn decay_result(x: &Nuclide) -> Option<Nuclide>{
        let (mut p,mut n) = x.proton_neutron();
-       p=p.wrapping_sub(K-1);
+       p=(p+1).wrapping_sub(K);
        n=n.wrapping_sub(1); // if it wraps around from_nucleons will detect it
        Nuclide::from_nucleons(p,n)
    }
@@ -823,11 +823,11 @@ impl<const K: usize> InternalDecay for ElectronProton<K>{
   fn q_value(x: &Nuclide) -> f64{
       let (mut p,mut n) = x.proton_neutron();
       
-      if (K-1) >= p{
+      if K > p || n == 0{
        return f64::NAN
       }
       
-       p=p.wrapping_add(K-1);
+       p=(p+1).wrapping_sub(K);
        n=n.wrapping_sub(1);
        let res_mass = elementary_mass(K,0,1,1);
        
@@ -901,7 +901,7 @@ impl InternalDecay for ElectronAlpha{
        return f64::NAN
       }
       
-       p=p.wrapping_add(1);
+       p=p.wrapping_sub(1);
        n=n.wrapping_sub(3);
        let res_mass = elementary_mass(0,0,1,1)+ALPHAMASS;
        
@@ -1062,14 +1062,15 @@ impl InternalDecay for ElectronFission{
   fn decay(x : &mut Nuclide) -> (f64,Vec<Particle>){
         let (energia, mut particle_vector) = ElectronEmission::<1>::decay(x);
         let (s_energia, s_vector) = SpontaneousFission::decay(x);
-        particle_vector.push(s_vector[0].clone());
+        particle_vector.extend(s_vector);
         (energia + s_energia, particle_vector)
    }
   
   fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
     let mut xclone = *x;
-    Self::decay(&mut xclone);
-    Some(xclone)
+    let (_, particles) = Self::decay(&mut xclone);
+    // No fragment means that the nuclide was too small to fission
+    particles.iter().any(|p| matches!(p, Particle::Element(..))).then_some(xclone)
   }
    
   fn decay_index() -> u8{
@@ -1137,7 +1138,7 @@ impl<const K: usize> InternalDecay for PositronEmission<K>{
   fn q_value(x: &Nuclide) -> f64{
       let (mut p,mut n) = x.proton_neutron();
    
-     if K >= n{
+     if K >= p{
        return f64::NAN
      }
      
@@ -1220,12 +1221,12 @@ impl<const K: usize> InternalDecay for PositronProton<K>{
   fn q_value(x: &Nuclide) -> f64{
       let (mut p,mut n) = x.proton_neutron();
       
-      if (K-1) >= p{
+      if (K+1) >= p{
        return f64::NAN
       }
       
        p=p.wrapping_sub(K+1);
-       n=n.wrapping_sub(1);
+       n=n.wrapping_add(1);
        let res_mass = elementary_mass(K,0,1,1);
        
        match Nuclide::from_nucleons(p,n){
@@ -1292,12 +1293,12 @@ impl InternalDecay for PositronAlpha{
   fn q_value(x: &Nuclide) -> f64{
      let (mut p,mut n) = x.proton_neutron();
       
-      if 1 >= p || 3 >= n{
+      if 3 >= p || n == 0{
        return f64::NAN
       }
       
-       p=p.wrapping_sub(1);
-       n=n.wrapping_sub(3);
+       p=p.wrapping_sub(3);
+       n=n.wrapping_sub(1);
        let res_mass = elementary_mass(0,0,1,1)+ALPHAMASS;
        
        match Nuclide::from_nucleons(p,n){
@@ -1317,14 +1318,15 @@ impl InternalDecay for PositronFission{
   fn decay(x : &mut Nuclide) -> (f64,Vec<Particle>){
         let (energia, mut particle_vector) = PositronEmission::<1>::decay(x);
         let (s_energia, s_vector) = SpontaneousFission::decay(x);
-        particle_vector.push(s_vector[0].clone());
+        particle_vector.extend(s_vector);
         (energia + s_energia, particle_vector)
    }
    
    fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
     let mut xclone = *x;
-    Self::decay(&mut xclone);
-    Some(xclone)
+    let (_, particles) = Self::decay(&mut xclone);
+    // No fragment means that the nuclide was too small to fission
+    particles.iter().any(|p| matches!(p, Particle::Element(..))).then_some(xclone)
   }
    
   fn decay_index() -> u8{
@@ -1341,6 +1343,10 @@ impl InternalDecay for SpontaneousFission{
 
   fn decay(x : &mut Nuclide) -> (f64,Vec<Particle>){
         let mut izotop = x.proton_neutron();
+        // Splitting requires at least two protons and a neutron
+        if izotop.0 < 2 || izotop.1 == 0{
+          return (0f64,vec![])
+        }
         let rn = rand() as usize;
 
         let mut z = rn % izotop.0;
@@ -1370,6 +1376,10 @@ impl InternalDecay for SpontaneousFission{
   
   fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
         let  izotop = x.proton_neutron();
+        // Splitting requires at least two protons and a neutron
+        if izotop.0 < 2 || izotop.1 == 0{
+          return None
+        }
         let rn = rand() as usize;
 
         let mut z = rn % izotop.0;

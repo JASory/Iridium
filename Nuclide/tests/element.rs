@@ -1,4 +1,4 @@
-use ::Nuclide::element::{Element, NuclideFraction};
+use ::Nuclide::{Element, NuclideFraction};
 
 #[test]
 fn elements_have_valid_nuclide_fractions() {

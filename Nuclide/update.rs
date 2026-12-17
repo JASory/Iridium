@@ -20,7 +20,7 @@ use crate::index::SYMBOL_INDEX;
              k=x.to_string()+"f64";
             }
             
-           (0..(index_length-k.len())).map(|_|" ").collect::<String>() + &k + " , "
+           (0..(index_length.saturating_sub(k.len()))).map(|_|" ").collect::<String>() + &k + " , "
 
       }
       
