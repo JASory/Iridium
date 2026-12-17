@@ -35,7 +35,7 @@ pub enum AntiLepton{
     
  
   pub  fn rest_mass_kg(&self)->f64{
-      self.rest_mass()*1.79E-30
+      self.rest_mass()*1.78266192E-30
     }
     
   pub const  fn kinetic(&self)->f64{
@@ -51,8 +51,9 @@ pub enum AntiLepton{
  
     
  
+  /// Relativistic momentum in MeV/c, from the kinetic energy in MeV
   pub fn momentum(&self)->f64{
-       self.rest_mass()*self.kinetic() / (1.0 - (self.kinetic()*self.kinetic())/89875517873681764f64).sqrt()
+       (self.kinetic()*(self.kinetic() + 2.0*self.rest_mass())).sqrt()
     }
     
  pub const fn charge(&self)->f64{
@@ -85,7 +86,7 @@ pub enum AntiLepton{
     
  
   pub fn rest_mass_kg(&self)->f64{
-      self.rest_mass()*1.79E-30
+      self.rest_mass()*1.78266192E-30
     }
     
   pub const fn kinetic(&self)->f64{
@@ -110,8 +111,9 @@ pub enum AntiLepton{
         }
  }   
  
+  /// Relativistic momentum in MeV/c, from the kinetic energy in MeV
   pub  fn momentum(&self)->f64{
-       self.rest_mass()*self.kinetic() / (1.0 - (self.kinetic()*self.kinetic())/89875517873681764f64).sqrt()
+       (self.kinetic()*(self.kinetic() + 2.0*self.rest_mass())).sqrt()
     }
  }
  

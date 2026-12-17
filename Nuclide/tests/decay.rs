@@ -36,11 +36,13 @@ fn fission_conserves_nucleons() {
         let (p, n) = parent.proton_neutron();
         for _ in 0..5 {
             let mut big = parent;
-            let (_, particles) = big.daughter_energetic::<SpontaneousFission>();
+            let (recoil, particles) = big.daughter_energetic::<SpontaneousFission>();
             if particles.is_empty() {
                 assert_eq!(big, parent);
                 continue;
             }
+            let energy = recoil + particles[0].energy();
+            assert!(recoil > 0.0 && energy > recoil, "{parent}: {energy}");
             let small = match particles[..] {
                 [Particle::Element(small, _)] => small,
                 _ => panic!("expected one fragment"),
@@ -93,5 +95,29 @@ fn double_cluster_is_recorded() {
         assert!(x.daughter::<DoubleCluster<133, 135>>().is_some());
         assert!(x.daughter::<DoubleCluster<135, 133>>().is_some());
         assert!(x.branching_ratio::<DoubleCluster<133, 135>>() > 0.0);
+    }
+}
+
+#[test]
+fn recorded_fission_is_possible() {
+    for parent in Nuclide::list() {
+        if parent.decay_string().contains("SF") {
+            let mut x = parent;
+            let fissions = [
+                x.daughter_energetic::<SpontaneousFission>(),
+                { x = parent; x.daughter_energetic::<ElectronFission>() },
+                { x = parent; x.daughter_energetic::<PositronFission>() },
+            ];
+            assert!(fissions.iter().any(|(_, p)| matches!(p.last(), Some(Particle::Element(..)))), "{parent}");
+        }
+    }
+}
+
+#[test]
+fn decay_series_end() {
+    for (parent, end) in [("U-235", "Pb-207"), ("Th-232", "Pb-208"), ("U-238", "Pb-206")] {
+        let mut x = nuclide(parent);
+        x.decay::<TotalDecay>(5E+20);
+        assert_eq!(x, nuclide(end));
     }
 }

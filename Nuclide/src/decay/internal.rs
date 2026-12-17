@@ -971,7 +971,7 @@ impl InternalDecay for ElectronFission{
   fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
     let mut xclone = *x;
     let (_, particles) = Self::decay(&mut xclone);
-    // No fragment means that the nuclide was too small to fission
+    // No fragment means that fission is not possible
     particles.iter().any(|p| matches!(p, Particle::Element(..))).then_some(xclone)
   }
    
@@ -1206,7 +1206,7 @@ impl InternalDecay for PositronFission{
    fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
     let mut xclone = *x;
     let (_, particles) = Self::decay(&mut xclone);
-    // No fragment means that the nuclide was too small to fission
+    // No fragment means that fission is not possible
     particles.iter().any(|p| matches!(p, Particle::Element(..))).then_some(xclone)
   }
    
@@ -1220,37 +1220,38 @@ impl InternalDecay for PositronFission{
      }      
 }
 
-/// Splits a nuclide into two random fragments that together have all of its nucleons.
-/// Returns None if there is no such pair of known nuclides
+/// Splits a nuclide into two random fragments that together have all of its nucleons,
+/// with each split that releases energy being equally likely.
+/// Returns the heavier fragment first, or None if no pair of known nuclides releases energy
 fn fission_fragments(x: &Nuclide) -> Option<(Nuclide,Nuclide)>{
     let (p,n) = x.proton_neutron();
     // Splitting requires at least two protons and a neutron
     if p < 2 || n == 0{
       return None
     }
-    let neutron_range = |z: usize| {
+    let mut splits = vec![];
+    // The other fragment has the remaining protons, so half of the elements cover every pair
+    for z in 1..p/2 + 1{
       let (_,a_min,a_max) = SYMBOL_INDEX[z - 1];
-      (a_min - z, a_max - z)
-    };
-    // Start at a random element, and use the first one that can be paired
-    let offset = rand() as usize % (p - 1);
-    for i in 0..p - 1{
-      let z = 1 + (offset + i) % (p - 1);
-      let (lo,hi) = neutron_range(z);
-      let (other_lo,other_hi) = neutron_range(p - z);
-      // Neutron counts for which both fragments exist
-      let start = lo.max(n.saturating_sub(other_hi));
-      let stop = match n.checked_sub(other_lo){
-        Some(max) => hi.min(max),
-        None => continue,
-      };
-      if start > stop{
-        continue
+      for neutrons in a_min - z..(a_max - z).min(n) + 1{
+        let (first,second) = match (Nuclide::from_nucleons(z,neutrons),Nuclide::from_nucleons(p - z,n - neutrons)){
+          (Some(first),Some(second)) => (first,second),
+          _ => continue,
+        };
+        // Pairs of the same element appear twice
+        if z == p - z && neutrons > n - neutrons{
+          continue
+        }
+        if first.am() + second.am() < x.am(){
+          splits.push((first,second));
+        }
       }
-      let neutrons = start + rand() as usize % (stop - start + 1);
-      return Some(max(Nuclide::from_nucleons(z,neutrons)?, Nuclide::from_nucleons(p - z,n - neutrons)?))
     }
-    None
+    if splits.is_empty(){
+      return None
+    }
+    let (first,second) = splits[rand() as usize % splits.len()];
+    Some(max(first,second))
 }
 
 impl InternalDecay for SpontaneousFission{

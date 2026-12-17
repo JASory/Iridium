@@ -46,7 +46,7 @@ impl Particle {
                 AntiLepton::Electron(y) => y.to_string() + " MeV β+",
                 AntiLepton::Muon(y) => y.to_string() + " MeV -μ",
                 AntiLepton::Tau(y) => y.to_string() + " MeV -τ",
-                AntiLepton::ElectronNeutrino(y) => y.to_string() + " MeV -ve",
+                AntiLepton::ElectronNeutrino(y) => y.to_string() + " MeV -νe",
                 AntiLepton::MuNeutrino(y) => y.to_string() + " MeV -νμ",
                 AntiLepton::TauNeutrino(y) => y.to_string() + " MeV -ντ",
             },
@@ -62,7 +62,7 @@ impl Particle {
             Particle::Alpha(x) => x.to_string() + " MeV α",
             Particle::Deuteron(x) => x.to_string() + " MeV d",
             Particle::Triton(x) => x.to_string() + " MeV t",
-            Particle::Element(x, z) => z.to_string() + &x.to_string(),
+            Particle::Element(x, z) => z.to_string() + " MeV " + &x.to_string(),
         }
     }
     

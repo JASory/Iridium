@@ -164,6 +164,7 @@ pub (crate) fn elementary_mass(p: usize, n: usize, e: usize, neu: usize) -> f64{
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::nuclidedata::half_life::HALF_LIFE;
 
     /// The code of a mode must select that same mode
     fn check<T: InternalDecay>(codes: &mut Vec<u8>) {
@@ -187,6 +188,25 @@ mod tests {
             $(check::<$mode>(&mut codes);)*
             codes
         }};
+    }
+
+    #[test]
+    fn decay_table_is_valid() {
+        for (i, row) in DECAY_CHAIN.chunks(6).enumerate() {
+            let x = Nuclide::assign(i);
+            let modes = row[5].to_be_bytes();
+            for (probability, mode) in row[..5].iter().zip(modes) {
+                assert!(mode <= 50, "{x} has the undefined mode {mode}");
+                assert_eq!(*probability == 0, mode == 0, "{x}");
+            }
+            let total: u128 = row[..5].iter().map(|p| *p as u128).sum();
+            assert!(total <= u64::MAX as u128, "{x}");
+
+            // Unstable nuclides must decay, and stable ones must not
+            let half_life = HALF_LIFE[i];
+            assert!(half_life > 0.0, "{x}");
+            assert_eq!(half_life.is_infinite(), total == 0, "{x}");
+        }
     }
 
     #[test]

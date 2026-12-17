@@ -229,7 +229,9 @@ impl Nuclide {
         n_vector
     }
 
-    ///Returns the isospin and parity in the form of a i8 pair, one of which is negatively signed for - parity
+    /// Returns the spin and parity in the form of a i8 pair, one of which is negatively signed for - parity.
+    /// The second number is 2 for half-integer spins, e.g. (3, -2) is 3/2-, and 0 for integer spins, e.g. (-2, 0) is 2-.
+    /// If several spins are possible this is the first listed by NUBASE2020, and (127, 127) if it is unknown
     pub fn spin_parity(&self) -> (i8, i8) {
         SPIN_PARITY[self.idx]
     }
