@@ -1,6 +1,7 @@
 use crate::nuclidedata::{index::{SYMBOL,SYMBOL_INDEX},lang::*, spinparity::SPIN_PARITY};
 use crate::mmodel::mass_model;
 use crate::constant::*;
+use crate::decay::dhelper::theoretical_mass;
 use crate::traits::{ChemElement,Isotope};
 
 
@@ -89,14 +90,10 @@ impl Nuclide {
         self.idx = idx;
     }
     
-    /// Returns the approximate mass and binding energy of a nuclide, theorectical or real, using the DZ-10 mass model.
+    /// Returns the approximate atomic mass, in daltons, and binding energy, in MeV, of a nuclide, theorectical or real, using the DZ-10 mass model.
     /// The model is not suited to light nuclides, below roughly 8 protons or 8 neutrons
     pub fn create(z: usize, n: usize) -> (f64, f64) {
-        let b_e = mass_model(z + n, z);
-        (
-            (z as f64 * PROTONMASS + n as f64 * NEUTRONMASS) - (b_e / 931.36808885),
-            b_e,
-        )
+        (theoretical_mass(z, n), mass_model(z + n, z))
     }
     
     /// Returns the underlying unique value. Can be used in conjunction with "assign" and "change" to rapidly create or

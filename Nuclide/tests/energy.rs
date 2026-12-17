@@ -1,7 +1,7 @@
 //! Checks binding, separation and decay energies against evaluated values (MeV)
 
 use ::Nuclide::decay::*;
-use ::Nuclide::{Isotope, Nuclide, Particle};
+use ::Nuclide::{ChemElement, Isotope, Nuclide, Particle};
 
 fn nuclide(name: &str) -> Nuclide {
     Nuclide::new(name).unwrap()
@@ -27,7 +27,7 @@ fn masses_agree_with_the_mass_model() {
     for x in Nuclide::list() {
         let (z, n) = x.proton_neutron();
         if z >= 8 && n >= 8 {
-            close(x.binding_energy(), Nuclide::create(z, n).1, 30.0);
+            close(x.binding_energy(), Nuclide::create(z, n).1, 10.0);
         }
     }
 }
@@ -108,4 +108,30 @@ fn energy_is_conserved() {
     check_conservation::<PositronAlpha>();
     check_conservation::<ClusterDecay<61>>();
     check_conservation::<DoubleCluster<133, 135>>();
+    check_conservation::<DoubleCluster<176, 178>>();
+}
+
+#[test]
+fn mass_model_accuracy() {
+    let (mut squares, mut count) = (0.0, 0);
+    for x in Nuclide::list() {
+        let (z, n) = x.proton_neutron();
+        if z >= 8 && n >= 8 {
+            squares += (x.binding_energy() - Nuclide::create(z, n).1).powi(2);
+            count += 1;
+        }
+    }
+    let rms = (squares / count as f64).sqrt();
+    assert!(rms < 1.5, "{rms}");
+}
+
+#[test]
+fn created_mass_is_atomic() {
+    for name in ["O-16", "Fe-56", "Pb-208", "U-238"] {
+        let x = nuclide(name);
+        let (z, n) = x.proton_neutron();
+        let (mass, energy) = Nuclide::create(z, n);
+        // The masses must only differ by the error of the binding energy
+        close((x.am() - mass) * 931.49410242, energy - x.binding_energy(), 1E-3);
+    }
 }

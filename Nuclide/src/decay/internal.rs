@@ -1220,60 +1220,55 @@ impl InternalDecay for PositronFission{
      }      
 }
 
+/// Splits a nuclide into two random fragments that together have all of its nucleons.
+/// Returns None if there is no such pair of known nuclides
+fn fission_fragments(x: &Nuclide) -> Option<(Nuclide,Nuclide)>{
+    let (p,n) = x.proton_neutron();
+    // Splitting requires at least two protons and a neutron
+    if p < 2 || n == 0{
+      return None
+    }
+    let neutron_range = |z: usize| {
+      let (_,a_min,a_max) = SYMBOL_INDEX[z - 1];
+      (a_min - z, a_max - z)
+    };
+    // Start at a random element, and use the first one that can be paired
+    let offset = rand() as usize % (p - 1);
+    for i in 0..p - 1{
+      let z = 1 + (offset + i) % (p - 1);
+      let (lo,hi) = neutron_range(z);
+      let (other_lo,other_hi) = neutron_range(p - z);
+      // Neutron counts for which both fragments exist
+      let start = lo.max(n.saturating_sub(other_hi));
+      let stop = match n.checked_sub(other_lo){
+        Some(max) => hi.min(max),
+        None => continue,
+      };
+      if start > stop{
+        continue
+      }
+      let neutrons = start + rand() as usize % (stop - start + 1);
+      return Some(max(Nuclide::from_nucleons(z,neutrons)?, Nuclide::from_nucleons(p - z,n - neutrons)?))
+    }
+    None
+}
+
 impl InternalDecay for SpontaneousFission{
 
   fn decay(x : &mut Nuclide) -> (f64,Vec<Particle>){
-        let mut izotop = x.proton_neutron();
-        // Splitting requires at least two protons and a neutron
-        if izotop.0 < 2 || izotop.1 == 0{
-          return (0f64,vec![])
-        }
-        let rn = rand() as usize;
-
-        let mut z = rn % izotop.0;
-
-        if z == 0 {
-            z = 1;
-        }
-        let start =SYMBOL_INDEX[z - 1].1 -z;
-        let stop = SYMBOL_INDEX[z - 1].2 -z;
-      
-        let n = (rn%(stop-start-1) + start)%izotop.1;
-
-        let decay = Nuclide::from_nucleons_unchecked(z,n);
-
-        let de_mass = decay.am();
-        izotop.0 -= z;
-        izotop.1 -= n;
-        let dghtr = Nuclide::from_nucleons_unchecked(izotop.0,izotop.1);
-        let q = (x.am() - (dghtr.am() + de_mass)) * DALTON_MeV;
-        let (big, small) = max(dghtr, decay);
-        let mut particle_vector = vec![];
+        let (big, small) = match fission_fragments(x){
+          Some(fragments) => fragments,
+          None => return (0f64,vec![]),
+        };
+        let q = (x.am() - (big.am() + small.am())) * DALTON_MeV;
         let energia = q - (small.am() / (big.am() + small.am())) * q;
-        particle_vector.push(Particle::Element(small, energia));
-        x.change(big.nuclide_index());
-        (q - energia, particle_vector)
+        *x = big;
+        (q - energia, vec![Particle::Element(small, energia)])
    }
   
+  // The heavier fragment, chosen at random
   fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
-        let  izotop = x.proton_neutron();
-        // Splitting requires at least two protons and a neutron
-        if izotop.0 < 2 || izotop.1 == 0{
-          return None
-        }
-        let rn = rand() as usize;
-
-        let mut z = rn % izotop.0;
-
-        if z == 0 {
-            z = 1;
-        }
-        let start =SYMBOL_INDEX[z - 1].1 -z;
-        let stop = SYMBOL_INDEX[z - 1].2 -z;
-      
-        let n = (rn%(stop-start-1) + start)%izotop.1;
-
-        Nuclide::from_nucleons(z, n)  
+        fission_fragments(x).map(|(big, _)| big)
   }
   
   fn decay_index() -> u8{
@@ -1333,7 +1328,7 @@ impl<const K: usize> InternalDecay for ClusterDecay<K>{
      129 => 27, // Ne-20
      131 => 37, // Ne-22
      133 => 28, // Ne-24
-     135 => 39, // Ne-26
+     135 => 50, // Ne-26
      176 => 32, // Mg-28
      178 => 38, // Mg-30
      115 => 33, // F-23
@@ -1412,13 +1407,11 @@ impl<const D: usize, const S: usize> InternalDecay for DoubleCluster<D,S>{
    }
    
   fn decay_index() -> u8{
-      if D == 132 && S == 134{
-        return 29
+      match (D,S){
+        (133,135) | (135,133) => 29, // Ne-24 + Ne-26
+        (176,178) | (178,176) => 39, // Mg-28 + Mg-30
+        _ => u8::MAX,
       }
-      if D == 134 && S == 132{
-       return 29
-      }
-      u8::MAX
   }
   
   
@@ -1445,7 +1438,7 @@ impl InternalDecay for TotalDecay{
 
   fn decay(input : &mut Nuclide) -> (f64,Vec<Particle>){
 
-            let x = decay_mode_idx(input).0;
+            let x = decay_mode_idx(input);
             decay_select(input, x)
             
     } // end function

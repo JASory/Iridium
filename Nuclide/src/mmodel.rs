@@ -186,7 +186,8 @@ pub(crate) fn mass_model(a: usize, z: usize) -> f64 {
     }// end loop
     
     let de = y[1]-y[0];
-    if de > 0f64 || z < 50{
+    // The deformed energy applies if it binds more, light nuclides are always spherical
+    if de <= 0f64 || z < 50{
       return y[0] 
     }  
     y[1]
