@@ -44,7 +44,8 @@ impl NuclideFraction {
         nucleon_fractions.iter()
             .map(|&(nucleons, abundance)| {
                 let p = protons.into();
-                let n = Into::<usize>::into(nucleons) - p;
+                // Fewer nucleons than protons is not a nuclide
+                let n = Into::<usize>::into(nucleons).checked_sub(p)?;
                 Nuclide::from_nucleons(p, n).map(|nucl| (nucl, abundance))
             })
             .collect::<Option<Vec<_>>>()

@@ -36,7 +36,7 @@ pub trait Isotope: ChemElement{
     /// Mass defect or the difference between the empirical mass and the mass of the constituents, in Daltons
     fn mass_deficit(&self) -> f64;
     
-    /// Binding energy in MeV
+    /// Binding energy in MeV, from the atomic mass
     fn binding_energy(&self) -> f64;
     
     /// Half-life of nuclide/isomer in seconds. TotalDecay mode returns the half-life, all other modes return  the partial half-life 

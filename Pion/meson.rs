@@ -30,12 +30,12 @@ impl Meson{
  pub const fn rest_mass(&self)->f64{
         match self{
           Meson::Pion(_)  => 139.6f64,
-          Meson::Kaon(_) => 135.0f64,
+          Meson::Kaon(_) => 493.677f64,
           } 
  }
  
  pub  fn rest_mass_kg(&self)->f64{
-      self.rest_mass()*1.79E-30
+      self.rest_mass()*1.78266192E-30
     }
  
  pub const fn charge(&self)->f64{
@@ -62,12 +62,12 @@ impl Meson{
  pub const fn rest_mass(&self)->f64{
         match self{
           AntiMeson::Pion(_)  => 139.6f64,
-          AntiMeson::Kaon(_) => 135.0f64,
+          AntiMeson::Kaon(_) => 493.677f64,
           } 
  }
  
  pub  fn rest_mass_kg(&self)->f64{
-      self.rest_mass()*1.79E-30
+      self.rest_mass()*1.78266192E-30
     }
      
  pub const fn charge(&self)->f64{

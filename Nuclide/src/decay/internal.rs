@@ -73,7 +73,7 @@
 use crate::nstruct::Nuclide;
 use crate::traits::{ChemElement};
 use crate::decay::types::*;
-use crate::decay::dhelper::{max,theoretical_mass,elementary_mass, decay_mode_idx,decay_select};
+use crate::decay::dhelper::{max,decay_energy,elementary_mass,nuclear_mass, decay_mode_idx,decay_select};
 use crate::rng::rand;
 use crate::Particle;
 use crate::constant::*;
@@ -157,19 +157,7 @@ impl<const K: usize> InternalDecay for ProtonEmission<K>{
       p=p.wrapping_sub(K);
       let res_mass = elementary_mass(K,0,0,0);
       
-      match Nuclide::from_nucleons(p,n){
-       // If a daughter nuclide exists sum masses of results and compute energy from mass loss
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        // If daughter nuclide does not exist
-        // Compute binding energy from theoretical nuclide
-        // Subtract it from the mass of protons and neutrons to get the theoretical mass
-        None => {
-        let d_mass = theoretical_mass(p,n);
-        (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+      decay_energy(x,p,n,res_mass)
    }
    
 
@@ -240,15 +228,7 @@ fn q_value(x: &Nuclide) -> f64{
       n=n.wrapping_sub(K);
       let res_mass = elementary_mass(0,K,0,0);
       
-      match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+      decay_energy(x,p,n,res_mass)
    }
    
 }
@@ -265,6 +245,7 @@ impl InternalDecay for NeutronDeuteron{
     let n_mass = NEUTRONMASS;
     let d_mass = dghter.am();
     let t_mass = d_mass + n_mass + DEUTERONMASS;
+    let q = q/2.0; // the three shares below sum to 2
     let d_energy = q*((n_mass + DEUTERONMASS)/t_mass);
     let n_energy = q*((d_mass + DEUTERONMASS)/t_mass);
     let deu_energy = q*((n_mass + d_mass)/t_mass);
@@ -303,15 +284,7 @@ impl InternalDecay for NeutronDeuteron{
       n=n.wrapping_sub(3);
       let res_mass = elementary_mass(0,1,0,0) + DEUTERONMASS;
       
-      match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+      decay_energy(x,p,n,res_mass)
       
      } 
 }
@@ -328,6 +301,7 @@ impl InternalDecay for NeutronTriton{
     let n_mass = NEUTRONMASS;
     let d_mass = dghter.am();
     let t_mass = d_mass + n_mass + TRITONMASS;
+    let q = q/2.0; // the three shares below sum to 2
     let d_energy = q*((n_mass + TRITONMASS)/t_mass);
     let n_energy = q*((d_mass + TRITONMASS)/t_mass);
     let tri_energy = q*((n_mass + d_mass)/t_mass);
@@ -368,15 +342,7 @@ impl InternalDecay for NeutronTriton{
       n=n.wrapping_sub(4);
       let res_mass = elementary_mass(0,1,0,0) + TRITONMASS;
       
-      match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+      decay_energy(x,p,n,res_mass)
      }
       
 }
@@ -435,15 +401,7 @@ fn decay_result(x: &Nuclide) -> Option<Nuclide>{
        n=n.wrapping_sub(K<<1);
        let res_mass = (K as f64)*ALPHAMASS;
        
-      match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+      decay_energy(x,p,n,res_mass)
      }
      
 }
@@ -461,6 +419,7 @@ impl<const K: usize> InternalDecay for AlphaNeutron<K>{
     let n_mass = NEUTRONMASS*(K as f64);
     let d_mass = dghter.am();
     let t_mass = d_mass + n_mass + ALPHAMASS;
+    let q = q/2.0; // the three shares below sum to 2
     let d_energy = q*((n_mass + ALPHAMASS)/t_mass);
     let n_energy = q*((d_mass + ALPHAMASS)/t_mass);
     let a_energy = q*((n_mass + d_mass)/t_mass);
@@ -512,15 +471,7 @@ fn decay_result(x: &Nuclide) -> Option<Nuclide>{
        p=p.wrapping_sub(2);
        n=n.wrapping_sub(K+2);
        let res_mass = elementary_mass(0,K,0,0) + ALPHAMASS; 
-      match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+      decay_energy(x,p,n,res_mass)
      }  
 }
 
@@ -581,16 +532,9 @@ impl<const K: usize> InternalDecay for ElectronCapture<K>{
       
       p=p.wrapping_sub(K);
       n=n.wrapping_add(K);
-      let res_mass = elementary_mass(0,0,0,K);
-      match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+      // The captured electrons add to the energy
+      let res_mass = elementary_mass(0,0,0,K) - (K as f64)*ELECTRONMASS;
+      decay_energy(x,p,n,res_mass)
       
      }
      
@@ -611,6 +555,7 @@ impl<const K: usize> InternalDecay for ElectronEmission<K>{
     let e_mass = ELECTRONMASS*(K as f64);
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass;
+    let q = q/2.0; // the three shares below sum to 2
     let scalar = (K as f64).recip();
     let d_energy = q*((neu_mass + e_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass)/t_mass);
@@ -658,15 +603,7 @@ impl<const K: usize> InternalDecay for ElectronEmission<K>{
        n=n.wrapping_sub(K);
        let res_mass = elementary_mass(0,0,K,0);
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
        
        
      }
@@ -690,6 +627,7 @@ impl<const K: usize> InternalDecay for ElectronNeutron<K>{
     let n_mass = NEUTRONMASS*(K as f64);
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass + n_mass;
+    let q = q/3.0; // the four shares below sum to 3
     let scalar = (K as f64).recip();
     let d_energy = q*((neu_mass + e_mass + n_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass + n_mass)/t_mass);
@@ -746,15 +684,7 @@ impl<const K: usize> InternalDecay for ElectronNeutron<K>{
        n=n.wrapping_sub(K+1);
        let res_mass = elementary_mass(0,K,1,1);
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
        
      }
      
@@ -778,6 +708,7 @@ impl<const K: usize> InternalDecay for ElectronProton<K>{
     let p_mass = PROTONMASS*(K as f64);
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass + p_mass;
+    let q = q/3.0; // the four shares below sum to 3
     let scalar = (K as f64).recip();
     let d_energy = q*((neu_mass + e_mass + p_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass + p_mass)/t_mass);
@@ -802,7 +733,7 @@ impl<const K: usize> InternalDecay for ElectronProton<K>{
    
    fn decay_result(x: &Nuclide) -> Option<Nuclide>{
        let (mut p,mut n) = x.proton_neutron();
-       p=p.wrapping_sub(K-1);
+       p=(p+1).wrapping_sub(K);
        n=n.wrapping_sub(1); // if it wraps around from_nucleons will detect it
        Nuclide::from_nucleons(p,n)
    }
@@ -823,23 +754,15 @@ impl<const K: usize> InternalDecay for ElectronProton<K>{
   fn q_value(x: &Nuclide) -> f64{
       let (mut p,mut n) = x.proton_neutron();
       
-      if (K-1) >= p{
+      if K > p || n == 0{
        return f64::NAN
       }
       
-       p=p.wrapping_add(K-1);
+       p=(p+1).wrapping_sub(K);
        n=n.wrapping_sub(1);
        let res_mass = elementary_mass(K,0,1,1);
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
       
      }
     
@@ -862,6 +785,7 @@ impl InternalDecay for ElectronAlpha{
     let a_mass = ALPHAMASS;
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass + a_mass;
+    let q = q/3.0; // the four shares below sum to 3
    
     let d_energy = q*((neu_mass + e_mass + a_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass + a_mass)/t_mass);
@@ -901,19 +825,11 @@ impl InternalDecay for ElectronAlpha{
        return f64::NAN
       }
       
-       p=p.wrapping_add(1);
+       p=p.wrapping_sub(1);
        n=n.wrapping_sub(3);
        let res_mass = elementary_mass(0,0,1,1)+ALPHAMASS;
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      } 
 }
 
@@ -934,6 +850,7 @@ impl InternalDecay for ElectronDeuteron{
     let deu_mass = DEUTERONMASS;
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass + deu_mass;
+    let q = q/3.0; // the four shares below sum to 3
    
     let d_energy = q*((neu_mass + e_mass + deu_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass + deu_mass)/t_mass);
@@ -975,15 +892,7 @@ impl InternalDecay for ElectronDeuteron{
        n=n.wrapping_sub(2);
        let res_mass = elementary_mass(0,0,1,1)+DEUTERONMASS;
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      }   
 }
 
@@ -1004,6 +913,7 @@ impl InternalDecay for ElectronTriton{
     let tri_mass = TRITONMASS;
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass + tri_mass;
+    let q = q/3.0; // the four shares below sum to 3
    
     let d_energy = q*((neu_mass + e_mass + tri_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass + tri_mass)/t_mass);
@@ -1045,15 +955,7 @@ impl InternalDecay for ElectronTriton{
        n=n.wrapping_sub(3);
        let res_mass = elementary_mass(0,0,1,1)+TRITONMASS;
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      }  
 }
 
@@ -1062,14 +964,15 @@ impl InternalDecay for ElectronFission{
   fn decay(x : &mut Nuclide) -> (f64,Vec<Particle>){
         let (energia, mut particle_vector) = ElectronEmission::<1>::decay(x);
         let (s_energia, s_vector) = SpontaneousFission::decay(x);
-        particle_vector.push(s_vector[0].clone());
+        particle_vector.extend(s_vector);
         (energia + s_energia, particle_vector)
    }
   
   fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
     let mut xclone = *x;
-    Self::decay(&mut xclone);
-    Some(xclone)
+    let (_, particles) = Self::decay(&mut xclone);
+    // No fragment means that fission is not possible
+    particles.iter().any(|p| matches!(p, Particle::Element(..))).then_some(xclone)
   }
    
   fn decay_index() -> u8{
@@ -1097,6 +1000,7 @@ impl<const K: usize> InternalDecay for PositronEmission<K>{
     let e_mass = ELECTRONMASS*(K as f64);
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass;
+    let q = q/2.0; // the three shares below sum to 2
     let scalar = (K as f64).recip();
     let d_energy = q*((neu_mass + e_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass)/t_mass);
@@ -1137,7 +1041,7 @@ impl<const K: usize> InternalDecay for PositronEmission<K>{
   fn q_value(x: &Nuclide) -> f64{
       let (mut p,mut n) = x.proton_neutron();
    
-     if K >= n{
+     if K >= p{
        return f64::NAN
      }
      
@@ -1145,15 +1049,7 @@ impl<const K: usize> InternalDecay for PositronEmission<K>{
        n=n.wrapping_add(K);
        let res_mass = elementary_mass(0,0,K,0);
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      }    
 }
 
@@ -1174,6 +1070,7 @@ impl<const K: usize> InternalDecay for PositronProton<K>{
     let p_mass = PROTONMASS*(K as f64);
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass + p_mass;
+    let q = q/3.0; // the four shares below sum to 3
     let scalar = (K as f64).recip();
     let d_energy = q*((neu_mass + e_mass + p_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass + p_mass)/t_mass);
@@ -1220,23 +1117,15 @@ impl<const K: usize> InternalDecay for PositronProton<K>{
   fn q_value(x: &Nuclide) -> f64{
       let (mut p,mut n) = x.proton_neutron();
       
-      if (K-1) >= p{
+      if (K+1) >= p{
        return f64::NAN
       }
       
        p=p.wrapping_sub(K+1);
-       n=n.wrapping_sub(1);
+       n=n.wrapping_add(1);
        let res_mass = elementary_mass(K,0,1,1);
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      }   
 }
 
@@ -1257,6 +1146,7 @@ impl InternalDecay for PositronAlpha{
     let a_mass = ALPHAMASS;
     let d_mass = dghter.am();
     let t_mass = d_mass + neu_mass + e_mass + a_mass;
+    let q = q/3.0; // the four shares below sum to 3
    
     let d_energy = q*((neu_mass + e_mass + a_mass)/t_mass);
     let neu_energy = q*((d_mass + e_mass + a_mass)/t_mass);
@@ -1292,23 +1182,15 @@ impl InternalDecay for PositronAlpha{
   fn q_value(x: &Nuclide) -> f64{
      let (mut p,mut n) = x.proton_neutron();
       
-      if 1 >= p || 3 >= n{
+      if 3 >= p || n == 0{
        return f64::NAN
       }
       
-       p=p.wrapping_sub(1);
-       n=n.wrapping_sub(3);
+       p=p.wrapping_sub(3);
+       n=n.wrapping_sub(1);
        let res_mass = elementary_mass(0,0,1,1)+ALPHAMASS;
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      }    
 }
 
@@ -1317,14 +1199,15 @@ impl InternalDecay for PositronFission{
   fn decay(x : &mut Nuclide) -> (f64,Vec<Particle>){
         let (energia, mut particle_vector) = PositronEmission::<1>::decay(x);
         let (s_energia, s_vector) = SpontaneousFission::decay(x);
-        particle_vector.push(s_vector[0].clone());
+        particle_vector.extend(s_vector);
         (energia + s_energia, particle_vector)
    }
    
    fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
     let mut xclone = *x;
-    Self::decay(&mut xclone);
-    Some(xclone)
+    let (_, particles) = Self::decay(&mut xclone);
+    // No fragment means that fission is not possible
+    particles.iter().any(|p| matches!(p, Particle::Element(..))).then_some(xclone)
   }
    
   fn decay_index() -> u8{
@@ -1337,52 +1220,56 @@ impl InternalDecay for PositronFission{
      }      
 }
 
+/// Splits a nuclide into two random fragments that together have all of its nucleons,
+/// with each split that releases energy being equally likely.
+/// Returns the heavier fragment first, or None if no pair of known nuclides releases energy
+fn fission_fragments(x: &Nuclide) -> Option<(Nuclide,Nuclide)>{
+    let (p,n) = x.proton_neutron();
+    // Splitting requires at least two protons and a neutron
+    if p < 2 || n == 0{
+      return None
+    }
+    let mut splits = vec![];
+    // The other fragment has the remaining protons, so half of the elements cover every pair
+    for z in 1..p/2 + 1{
+      let (_,a_min,a_max) = SYMBOL_INDEX[z - 1];
+      for neutrons in a_min - z..(a_max - z).min(n) + 1{
+        let (first,second) = match (Nuclide::from_nucleons(z,neutrons),Nuclide::from_nucleons(p - z,n - neutrons)){
+          (Some(first),Some(second)) => (first,second),
+          _ => continue,
+        };
+        // Pairs of the same element appear twice
+        if z == p - z && neutrons > n - neutrons{
+          continue
+        }
+        if first.am() + second.am() < x.am(){
+          splits.push((first,second));
+        }
+      }
+    }
+    if splits.is_empty(){
+      return None
+    }
+    let (first,second) = splits[rand() as usize % splits.len()];
+    Some(max(first,second))
+}
+
 impl InternalDecay for SpontaneousFission{
 
   fn decay(x : &mut Nuclide) -> (f64,Vec<Particle>){
-        let mut izotop = x.proton_neutron();
-        let rn = rand() as usize;
-
-        let mut z = rn % izotop.0;
-
-        if z == 0 {
-            z = 1;
-        }
-        let start =SYMBOL_INDEX[z - 1].1 -z;
-        let stop = SYMBOL_INDEX[z - 1].2 -z;
-      
-        let n = (rn%(stop-start-1) + start)%izotop.1;
-
-        let decay = Nuclide::from_nucleons_unchecked(z,n);
-
-        let de_mass = decay.am();
-        izotop.0 -= z;
-        izotop.1 -= n;
-        let dghtr = Nuclide::from_nucleons_unchecked(izotop.0,izotop.1);
-        let q = (x.am() - (dghtr.am() + de_mass)) * DALTON_MeV;
-        let (big, small) = max(dghtr, decay);
-        let mut particle_vector = vec![];
+        let (big, small) = match fission_fragments(x){
+          Some(fragments) => fragments,
+          None => return (0f64,vec![]),
+        };
+        let q = (x.am() - (big.am() + small.am())) * DALTON_MeV;
         let energia = q - (small.am() / (big.am() + small.am())) * q;
-        particle_vector.push(Particle::Element(small, energia));
-        x.change(big.nuclide_index());
-        (q - energia, particle_vector)
+        *x = big;
+        (q - energia, vec![Particle::Element(small, energia)])
    }
   
+  // The heavier fragment, chosen at random
   fn decay_result(x: &Nuclide) ->  Option<Nuclide>{
-        let  izotop = x.proton_neutron();
-        let rn = rand() as usize;
-
-        let mut z = rn % izotop.0;
-
-        if z == 0 {
-            z = 1;
-        }
-        let start =SYMBOL_INDEX[z - 1].1 -z;
-        let stop = SYMBOL_INDEX[z - 1].2 -z;
-      
-        let n = (rn%(stop-start-1) + start)%izotop.1;
-
-        Nuclide::from_nucleons(z, n)  
+        fission_fragments(x).map(|(big, _)| big)
   }
   
   fn decay_index() -> u8{
@@ -1442,7 +1329,7 @@ impl<const K: usize> InternalDecay for ClusterDecay<K>{
      129 => 27, // Ne-20
      131 => 37, // Ne-22
      133 => 28, // Ne-24
-     135 => 39, // Ne-26
+     135 => 50, // Ne-26
      176 => 32, // Mg-28
      178 => 38, // Mg-30
      115 => 33, // F-23
@@ -1465,17 +1352,9 @@ impl<const K: usize> InternalDecay for ClusterDecay<K>{
       
        p=p.wrapping_sub(cp);
        n=n.wrapping_sub(cn);
-       let res_mass = elementary_mass(cp,cn,0,0);
+       let res_mass = nuclear_mass(&Nuclide::assign(K));
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      }     
 }
 
@@ -1500,6 +1379,7 @@ impl<const D: usize, const S: usize> InternalDecay for DoubleCluster<D,S>{
     let s_mass = s_nuclide.am();
     let prog_mass = dghter.am();
     let t_mass = prog_mass + d_mass + s_mass;
+    let q = q/2.0; // the three shares below sum to 2
    
     let prog_energy = q*((s_mass+d_mass)/t_mass);
     
@@ -1528,13 +1408,11 @@ impl<const D: usize, const S: usize> InternalDecay for DoubleCluster<D,S>{
    }
    
   fn decay_index() -> u8{
-      if D == 132 && S == 134{
-        return 29
+      match (D,S){
+        (133,135) | (135,133) => 29, // Ne-24 + Ne-26
+        (176,178) | (178,176) => 39, // Mg-28 + Mg-30
+        _ => u8::MAX,
       }
-      if D == 134 && S == 132{
-       return 29
-      }
-      u8::MAX
   }
   
   
@@ -1549,17 +1427,9 @@ impl<const D: usize, const S: usize> InternalDecay for DoubleCluster<D,S>{
       
        p=p.wrapping_sub(dp+sp);
        n=n.wrapping_sub(dn+sn);
-       let res_mass = elementary_mass(dp+sp,dn+sn,0,0);
+       let res_mass = nuclear_mass(&Nuclide::assign(D)) + nuclear_mass(&Nuclide::assign(S));
        
-       match Nuclide::from_nucleons(p,n){
-        Some(dghtr) => {
-         (x.am()-(dghtr.am()+res_mass))*DALTON_MeV
-        }
-        None => {
-          let d_mass = theoretical_mass(p,n);
-          (x.am()-(d_mass+res_mass))*DALTON_MeV
-        }
-      }
+       decay_energy(x,p,n,res_mass)
      }     
        
  }
@@ -1569,7 +1439,7 @@ impl InternalDecay for TotalDecay{
 
   fn decay(input : &mut Nuclide) -> (f64,Vec<Particle>){
 
-            let x = decay_mode_idx(input).0;
+            let x = decay_mode_idx(input);
             decay_select(input, x)
             
     } // end function

@@ -9,15 +9,13 @@
  
  /*
 
-  Given a Nuclide, this function computes a random decay mode and the index point of 
-  the rng bound.  
+  Given a Nuclide, this function computes a random decay mode
 
     In: Nuclide
-    Out: Randomly selected decay, and idx point for the decay coefficient
+    Out: Randomly selected decay
  */
- pub(crate) fn decay_mode_idx(input: &Nuclide) -> (u8,u8){    
+ pub(crate) fn decay_mode_idx(input: &Nuclide) -> u8{    
             let mut x = 255;
-            let mut ridx = 0u8;
             let idx = input.nuclide_index() * 6;
             let unu = DECAY_CHAIN[idx];
             let doua = DECAY_CHAIN[idx + 1] + unu;
@@ -29,21 +27,16 @@
 
             if alea > 0 && alea < unu {
                 x = decay_vector[0];
-                ridx = 0;
             } else if alea > unu && alea < doua {
                 x = decay_vector[1];
-                ridx = 1;
             } else if alea > doua && alea < trei {
                 x = decay_vector[2];
-                ridx = 2;
             } else if alea > trei && alea < patru {
                 x = decay_vector[3];
-                ridx = 3;
             } else if alea > patru && alea < cinci {
                 x = decay_vector[4];
-                ridx = 4;
             }
-            (x,ridx)
+            x
             }
             
          /*
@@ -94,7 +87,7 @@
                 37 => ClusterDecay::<131>::decay(input),  // Ne-22 emission
                 38 => ClusterDecay::<178>::decay(input), // Mg-30 emission
                 
-                39 => DoubleCluster::<175,178>::decay(input), // Mg-28 + Mg-30 emission
+                39 => DoubleCluster::<176,178>::decay(input), // Mg-28 + Mg-30 emission
                 
 		40 => NeutronDeuteron::decay(input),
 		41 => NeutronTriton::decay(input),
@@ -105,8 +98,8 @@
 		46 => ElectronProton::<2>::decay(input),  
 		47 => ElectronProton::<3>::decay(input),  	
 		48 => ProtonEmission::<3>::decay(input),
-		49 => ClusterDecay::<135>::decay(input), // Ne-26	
-		50 => ElectronNeutron::<4>::decay(input), // B- 4n
+		49 => ElectronNeutron::<4>::decay(input), // B- 4n	
+		50 => ClusterDecay::<135>::decay(input), // Ne-26
                 _ => (0f64, Vec::<Particle>::new()), // if no decay then return empty data
             } // end match
  }   
@@ -142,11 +135,99 @@
     (y, x)
 }
 
+/// Atomic mass, including electrons, from the mass model
 pub (crate) fn theoretical_mass(p: usize, n: usize) -> f64{
-      ((p as f64)*PROTONMASS + (n as f64)*NEUTRONMASS)-(mass_model(p+n,p)*MeV_DALTON)
+      ((p as f64)*(PROTONMASS+ELECTRONMASS) + (n as f64)*NEUTRONMASS)-(mass_model(p+n,p)*MeV_DALTON)
+   }
+
+/// Mass without electrons
+pub (crate) fn nuclear_mass(x: &Nuclide) -> f64{
+      x.am() - (x.atomic_num() as f64)*ELECTRONMASS
+   }
+
+/// Energy in MeV released by a decay to the daughter with p protons and n neutrons.
+/// The emitted mass must not include atomic electrons, as nuclear masses are compared.
+/// If the daughter is not a known nuclide its mass is approximated by the mass model
+pub (crate) fn decay_energy(x: &Nuclide, p: usize, n: usize, emitted: f64) -> f64{
+      let daughter = match Nuclide::from_nucleons(p,n){
+        Some(dghtr) => nuclear_mass(&dghtr),
+        None => theoretical_mass(p,n) - (p as f64)*ELECTRONMASS,
+      };
+      (nuclear_mass(x)-(daughter+emitted))*DALTON_MeV
    }
    
 pub (crate) fn elementary_mass(p: usize, n: usize, e: usize, neu: usize) -> f64{
       (p as f64)*PROTONMASS + (n as f64)*NEUTRONMASS + (e as f64)*ELECTRONMASS + (neu as f64)*NEUTRINOMASS
    }   
    
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::nuclidedata::half_life::HALF_LIFE;
+
+    /// The code of a mode must select that same mode
+    fn check<T: InternalDecay>(codes: &mut Vec<u8>) {
+        let code = T::decay_index();
+        assert_ne!(code, u8::MAX);
+        assert!(!codes.contains(&code), "{code} is used twice");
+        codes.push(code);
+
+        let parent = Nuclide::new("U-235").unwrap();
+        let (mut expected, mut selected) = (parent, parent);
+        let direct = T::decay(&mut expected);
+        let chosen = decay_select(&mut selected, code);
+        assert_ne!(expected, parent, "{code}");
+        assert_eq!(expected, selected, "{code}");
+        assert_eq!(format!("{direct:?}"), format!("{chosen:?}"));
+    }
+
+    macro_rules! check_all {
+        ($($mode:ty),* $(,)?) => {{
+            let mut codes = vec![];
+            $(check::<$mode>(&mut codes);)*
+            codes
+        }};
+    }
+
+    #[test]
+    fn decay_table_is_valid() {
+        for (i, row) in DECAY_CHAIN.chunks(6).enumerate() {
+            let x = Nuclide::assign(i);
+            let modes = row[5].to_be_bytes();
+            for (probability, mode) in row[..5].iter().zip(modes) {
+                assert!(mode <= 50, "{x} has the undefined mode {mode}");
+                assert_eq!(*probability == 0, mode == 0, "{x}");
+            }
+            let total: u128 = row[..5].iter().map(|p| *p as u128).sum();
+            assert!(total <= u64::MAX as u128, "{x}");
+
+            // Unstable nuclides must decay, and stable ones must not
+            let half_life = HALF_LIFE[i];
+            assert!(half_life > 0.0, "{x}");
+            assert_eq!(half_life.is_infinite(), total == 0, "{x}");
+        }
+    }
+
+    #[test]
+    fn mode_codes_are_consistent() {
+        let mut codes = check_all!(
+            AlphaEmission<1>, ProtonEmission<1>, ProtonEmission<2>, ProtonEmission<3>,
+            NeutronEmission<1>, NeutronEmission<2>, ElectronCapture<1>, ElectronCapture<2>,
+            PositronEmission<1>, PositronEmission<2>, ElectronEmission<1>, ElectronEmission<2>,
+            ElectronNeutron<1>, ElectronNeutron<2>, ElectronNeutron<3>, ElectronNeutron<4>,
+            PositronProton<1>, PositronProton<2>, PositronProton<3>,
+            ElectronProton<1>, ElectronProton<2>, ElectronProton<3>,
+            ElectronAlpha, PositronAlpha, ElectronDeuteron, ElectronTriton,
+            NeutronDeuteron, NeutronTriton, AlphaNeutron<1>, AlphaNeutron<2>, AlphaNeutron<3>,
+            ClusterDecay<59>, ClusterDecay<61>, ClusterDecay<94>, ClusterDecay<96>,
+            ClusterDecay<115>, ClusterDecay<129>, ClusterDecay<131>, ClusterDecay<133>,
+            ClusterDecay<135>, ClusterDecay<176>, ClusterDecay<178>, ClusterDecay<223>,
+            ClusterDecay<225>, DoubleCluster<133, 135>, DoubleCluster<176, 178>,
+        );
+        // 8 is a second code for ElectronProton<1>. 23 to 25 are fission, which is random
+        codes.extend([8, 23, 24, 25]);
+        codes.sort();
+        assert_eq!(codes, (1..=50).collect::<Vec<u8>>());
+    }
+}

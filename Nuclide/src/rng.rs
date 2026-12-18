@@ -16,20 +16,20 @@ fn default_xor() -> u64{
     x.wrapping_mul(0x2545F4914F6CDD1D)
 }
 
-#[allow(unreachable_code)]
 pub(crate) fn rand() -> u64 {
 
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("rdrand"){// USE RDRAND if possible
-            let mut x: u64 = 0;
-            unsafe { core::arch::x86_64::_rdrand64_step(&mut x) };
-            return x;
-        }// If processor is x86 and does not support RDRAND use xor shift
-       return default_xor()
+            // It can fail temporarily, which is indicated by returning 0
+            for _ in 0..10 {
+                let mut x: u64 = 0;
+                if unsafe { core::arch::x86_64::_rdrand64_step(&mut x) } == 1 {
+                    return x;
+                }
+            }
+        }
     }
-
-    {// All other architectures use xor shift
-        default_xor()
-    }
+    // All other architectures, and processors without a working RDRAND, use xor shift
+    default_xor()
 }

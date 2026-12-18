@@ -2,7 +2,6 @@ use crate::traits::{ChemElement,Isotope};
 use crate::nstruct::core::Nuclide;
 
 use crate::constant::*;
-use crate::mmodel::mass_model;
 use crate::decay::DecayMode;
 use crate::nuclidedata::half_life::HALF_LIFE;
 use crate::nuclidedata::decay_chain::DECAY_CHAIN;
@@ -30,11 +29,7 @@ impl Isotope for Nuclide {
     }
     
     fn binding_energy(&self) -> f64 {
-        let (z, a) = (
-            self.proton_neutron().0,
-            self.proton_neutron().0 + self.proton_neutron().1,
-        );
-        mass_model(a, z)
+        self.mass_deficit() * DALTON_MeV
     }
     
    
@@ -147,7 +142,7 @@ impl Isotope for Nuclide {
                 26 => decay_str.push("C-14; "),
                 27 => decay_str.push("Ne-20; "),
                 28 => decay_str.push("Ne-24; "),
-                29 => decay_str.push("Ne-20 + Ne-24; "),
+                29 => decay_str.push("Ne-24 + Ne-26; "),
                 30 => decay_str.push("Si-32; "),
                 31 => decay_str.push("Si-34; "),
                 32 => decay_str.push("Mg-28; "),
@@ -167,8 +162,8 @@ impl Isotope for Nuclide {
                 46 => decay_str.push("β− + 2p; "),
                 47 => decay_str.push("β− + 3p; "),
                 48 => decay_str.push("3p; "),
-                49 => decay_str.push("Ne-26; "),
-                50 => decay_str.push("β− + 4n; "),
+                49 => decay_str.push("β− + 4n; "),
+                50 => decay_str.push("Ne-26; "),
                 _ => decay_str.push("Null"),
             }
         }
@@ -218,7 +213,7 @@ impl Isotope for Nuclide {
     Returns the name and isotope number of the nuclide
 
        ```
-       use ::Nuclide::{Nuclide, Isotope,::decay::TotalDecay};
+       use ::Nuclide::{Nuclide, Isotope, decay::TotalDecay};
        let mut uranium = "U-238".parse::<Nuclide>().unwrap();
 
       // total particle energy of the nuclide and vector of decay particles
@@ -236,20 +231,14 @@ impl Isotope for Nuclide {
        
         loop {
         
-        // Obtain index of decay branch
-        let (b,b_idx) = decay_mode_idx(self);
-       
-        let idx = self.nuclide_index() * 6usize + b_idx as usize; 
-
-        let ratio = (DECAY_CHAIN[idx] as f64)/FLOAT_64;
-        
-        let mean_time = (HALF_LIFE[self.nuclide_index()]/ratio) * std::f64::consts::LOG2_E; 
+        // Every branch shares the lifetime of the nuclide
+        let mean_time = self.mean_lifetime::<T>();
 
         if mean_time >= time || mean_time == f64::INFINITY{
           return (total_energy,particlevec)
         }
         
-        let (energy, p_vector) = decay_select(self,b);
+        let (energy, p_vector) = decay_select(self,decay_mode_idx(self));
         particlevec.extend_from_slice(&p_vector[..]);
         total_energy+=energy;
         time-=mean_time;

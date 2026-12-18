@@ -3,7 +3,7 @@ Atomic Physics Library
 
 ## Nuclide 
   This is a nuclide database meant to address two issues. The lack of any nuclide databases in Rust, and the generally limited
- and outdated information other databases have (frequently copying data from Wikipedia or T. Gray's periodic table, which are outdated in there own right). The current version of this library has data on 3584 nuclides in their ground-base states. The primary sources are NUBASE2020[8], the ENDSF[9], and various Nuclear Data Sheets.
+ and outdated information other databases have (frequently copying data from Wikipedia or T. Gray's periodic table, which are outdated in there own right). The current version of this library has data on 3585 nuclides in their ground-base states. The primary sources are NUBASE2020[8], the ENDSF[9], and various Nuclear Data Sheets.
   In cases of ambiguity, estimates are made by the author based on trends from the neighboring nuclides. 
   
                                                        -Sory, J.A
@@ -31,7 +31,7 @@ In addition to providing the previous information this library has some other fe
 #### Usage 
    ```rust
 
- use ::Nuclide::{Nuclide,ChemElement,Isotope,::decay::TotalDecay};
+ use ::Nuclide::{Nuclide,ChemElement,Isotope,decay::TotalDecay};
  
    // Create mutable U-235 nuclide, mutable to permit decay. 
    
@@ -48,7 +48,7 @@ In addition to providing the previous information this library has some other fe
    
    let (decay_energy, decay_particles) = u235.decay::<TotalDecay>(5E+20);
    
-   assert_eq!(u235.to_string(), "Pb-206")
+   assert_eq!(u235.to_string(), "Pb-207")
  ```
 
 #### References
